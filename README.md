@@ -1,6 +1,6 @@
 # Aurora House — Curling
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![make.fun bounty](https://img.shields.io/badge/make.fun-curling%20bounty-ff69b4.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![GitHub repo](https://img.shields.io/badge/GitHub-aurora--house--curling-181717.svg?logo=github)](https://github.com/921620118-crypto/aurora-house-curling)
+[![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![rank](https://make.fun/badge/best-curling-game-20261228-2125/921620118-crypto/aurora-house-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![reward](https://make.fun/badge/best-curling-game-20261228-2125/921620118-crypto/aurora-house-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 
 An original, complete curling game that plays offline in a desktop browser.
 Crimson vs Azure under the northern lights: 8 stones per team per end,
