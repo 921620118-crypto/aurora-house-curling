@@ -52,6 +52,19 @@ function drawSheet(ctx) {
   aurora.addColorStop(1, 'rgba(190,90,255,0.16)');
   ctx.fillStyle = aurora;
   ctx.fillRect(0, 0, 1280, 720);
+  // Aurora ribbons drifting over the boards.
+  for (let band = 0; band < 3; band++) {
+    ctx.beginPath();
+    for (let x = 0; x <= 1280; x += 32) {
+      const y = 26 + band * 18 + Math.sin(x / 190 + band * 1.7) * 13;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = band === 1 ? 'rgba(140,120,255,0.35)' : 'rgba(67,232,176,0.38)';
+    ctx.lineWidth = 7 - band;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
 
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
@@ -122,7 +135,7 @@ function drawSheet(ctx) {
   ctx.restore();
 }
 
-function drawStone(ctx, stone, isShot) {
+function drawStone(ctx, stone, isShot, counting) {
   const style = TEAM_STYLE[stone.team];
   // Brush trail: twin frost streaks where the sweepers worked the ice.
   if (stone.trail.length > 1) {
@@ -177,6 +190,15 @@ function drawStone(ctx, stone, isShot) {
   ctx.fillStyle = style.light;
   ctx.fill();
   ctx.restore();
+  if (counting) {
+    ctx.beginPath();
+    ctx.arc(stone.x + SHEET.stoneRadius - 2, stone.y - SHEET.stoneRadius + 2, 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffc857';
+    ctx.fill();
+    ctx.strokeStyle = '#8a5a00';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
   if (isShot) {
     ctx.beginPath();
     ctx.arc(stone.x, stone.y, SHEET.stoneRadius + 7, 0, Math.PI * 2);
@@ -366,13 +388,72 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
   if (line) ctx.fillText(line, x, cursorY);
 }
 
+// Broadcast-style house close-up in the corner, so counting stones read
+// at a glance even when the full sheet is shrunk.
+function drawHouseInset(ctx, state) {
+  const cx = 158;
+  const cy = 498;
+  const radius = 86;
+  const scale = radius / (SHEET.houseRadius + 26);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 8, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(7,21,34,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(67,232,176,0.65)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#dceef8';
+  ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+  const rings = [[SHEET.houseRadius, '#2f6fb4'], [112, '#f4f9fc'], [70, '#d64541'], [28, '#f4f9fc']];
+  for (const [ringRadius, colour] of rings) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringRadius * scale, 0, Math.PI * 2);
+    ctx.fillStyle = colour;
+    ctx.fill();
+  }
+  for (const stone of state.stones) {
+    if (stone.removed) continue;
+    const ix = cx + (stone.x - SHEET.houseX) * scale;
+    const iy = cy + (stone.y - SHEET.houseY) * scale;
+    if (Math.hypot(ix - cx, iy - cy) > radius) continue;
+    ctx.beginPath();
+    ctx.arc(ix, iy, SHEET.stoneRadius * scale, 0, Math.PI * 2);
+    ctx.fillStyle = '#4a5563';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ix, iy, SHEET.stoneRadius * scale * 0.52, 0, Math.PI * 2);
+    ctx.fillStyle = TEAM_STYLE[stone.team].handle;
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#eef7ff';
+  ctx.font = '800 13px system-ui, sans-serif';
+  ctx.fillText('HOUSE CAM', cx - 38, cy + radius + 24);
+}
+
 export function drawScene(ctx, state, time) {
   drawSheet(ctx);
   const live = state.stones.filter((stone) => !stone.removed);
   const shot = live
     .filter((stone) => distanceToButton(stone) <= SHEET.houseRadius + SHEET.stoneRadius)
     .sort((a, b) => distanceToButton(a) - distanceToButton(b))[0];
-  for (const stone of live) drawStone(ctx, stone, stone === shot);
+  const inHouse = live
+    .filter((stone) => distanceToButton(stone) <= SHEET.houseRadius + SHEET.stoneRadius)
+    .sort((a, b) => distanceToButton(a) - distanceToButton(b));
+  const counting = new Set();
+  if (inHouse.length > 0) {
+    const winner = inHouse[0].team;
+    const rivalBest = inHouse.find((stone) => stone.team !== winner);
+    for (const stone of inHouse) {
+      if (stone.team === winner && (!rivalBest || distanceToButton(stone) < distanceToButton(rivalBest))) counting.add(stone);
+    }
+  }
+  for (const stone of live) drawStone(ctx, stone, stone === shot, counting.has(stone));
+  drawHouseInset(ctx, state);
   if (state.activeStone && !state.activeStone.removed) {
     drawBroom(ctx, state.activeStone, state.sweeping, time);
   }

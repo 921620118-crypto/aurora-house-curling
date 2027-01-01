@@ -57,6 +57,9 @@ button {
   cursor: pointer;
 }
 
+#shot-draw, #shot-guard, #shot-hit { border-color: rgba(255, 200, 87, .55); }
+#shot-draw:hover, #shot-guard:hover, #shot-hit:hover { border-color: var(--amber); }
+
 button:hover, button:focus-visible {
   border-color: var(--aurora);
   box-shadow: 0 0 0 3px rgba(67, 232, 176, .18);
@@ -119,4 +122,8 @@ button:hover, button:focus-visible {
 @media (max-width: 760px) {
   #title-bar { align-items: start; flex-direction: column; }
   #controls { justify-content: flex-start; }
+  #tagline { font-size: 14px; }
+  button { padding: 10px 13px; min-height: 44px; }
+  #hint-bar { font-size: 13px; gap: 6px 14px; }
+  #help { right: 10px; top: 10px; width: calc(100% - 20px); }
 }

@@ -18,8 +18,12 @@ node serve.ts
 # open http://localhost:8080
 ```
 
-- **Aim** with the mouse; the dotted preview bends with your chosen curl.
-- **A / D** or arrow keys pick the in-turn or out-turn.
+- **Aim** with mouse or touch (drag while charging), or **W / S** and
+  Up / Down on the keyboard; the dotted preview bends with your curl.
+- **A / D** or Left / Right pick the in-turn or out-turn.
+- **Call Draw / Guard / Hit** buttons preset the skip's line and weight.
+- A broadcast-style **house cam** inset and gold counting markers show
+  exactly which stones are scoring.
 - **Hold and release** the mouse button or Space to set the weight:
   green is draw weight, amber a hit, red peel weight.
 - **Sweep** by holding while your stone slides. Brushing leaves a frost

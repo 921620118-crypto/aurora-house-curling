@@ -98,7 +98,7 @@ function updatePreview() {
     state.preview = null;
     return;
   }
-  const power = state.phase === 'charge' ? state.power : 0.46;
+  const power = state.phase === 'charge' ? state.power : state.lastPower;
   const velocity = aimVelocity(power);
   state.preview = previewPath(SHEET.hackX, SHEET.centreY, velocity.vx, velocity.vy, state.spin);
 }
@@ -207,7 +207,7 @@ function canvasPoint(event) {
 canvas.addEventListener('pointermove', (event) => {
   const point = canvasPoint(event);
   state.aimY = Math.max(SHEET.top + 30, Math.min(SHEET.bottom - 30, point.y));
-  if (state.phase === 'aim') updatePreview();
+  if (state.phase === 'aim' || state.phase === 'charge') updatePreview();
 });
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -230,6 +230,8 @@ window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if (key === 'a' || key === 'arrowleft') state.spin = -1;
   if (key === 'd' || key === 'arrowright') state.spin = 1;
+  if (key === 'w' || key === 'arrowup') state.aimY = Math.max(SHEET.top + 30, state.aimY - 14);
+  if (key === 's' || key === 'arrowdown') state.aimY = Math.min(SHEET.bottom - 30, state.aimY + 14);
   if (key === 'r' && state.phase !== 'slide') startEnd();
   if (key === ' ') {
     event.preventDefault();
@@ -251,6 +253,36 @@ window.addEventListener('keyup', (event) => {
 });
 
 document.getElementById('new-match').addEventListener('click', startMatch);
+
+// Skip's calls: preset the line and weight, then hold and release to deliver.
+function callShot(kind) {
+  if (state.phase !== 'aim' || state.turn !== 'you') return;
+  const standing = scoreEnd(state.stones);
+  const rivalBest = state.stones
+    .filter((stone) => !stone.removed && stone.team === 'rival')
+    .sort((a, b) => Math.hypot(a.x - SHEET.houseX, a.y - SHEET.houseY) - Math.hypot(b.x - SHEET.houseX, b.y - SHEET.houseY))[0];
+  if (kind === 'hit') {
+    state.aimY = (rivalBest ? rivalBest.y : SHEET.houseY) + (state.spin < 0 ? 26 : -26);
+    state.lastPower = 0.68;
+    state.message = 'Hit called - hold, release at amber';
+    state.callText = 'Take-out called on the Ember shot stone.';
+  } else if (kind === 'guard') {
+    state.aimY = SHEET.houseY - 54;
+    state.spin = 1;
+    state.lastPower = 0.38;
+    state.message = 'Guard called - soft weight';
+    state.callText = 'Guard in front of the house, then hide behind it.';
+  } else {
+    state.aimY = SHEET.houseY + (standing.team === 'rival' ? 34 : -20);
+    state.lastPower = 0.47;
+    state.message = 'Draw called - button weight';
+    state.callText = 'Draw to the button, sweep to hold the line.';
+  }
+  updatePreview();
+}
+document.getElementById('shot-draw').addEventListener('click', () => callShot('draw'));
+document.getElementById('shot-guard').addEventListener('click', () => callShot('guard'));
+document.getElementById('shot-hit').addEventListener('click', () => callShot('hit'));
 document.getElementById('difficulty').addEventListener('click', (event) => {
   state.difficulty = (state.difficulty + 1) % DIFFICULTIES.length;
   event.target.textContent = 'Rival: ' + DIFFICULTIES[state.difficulty].name;
@@ -288,6 +320,8 @@ function seedScene(kind) {
     ['rival', SHEET.houseX + 118, SHEET.houseY + 96],
     ['you', SHEET.hogX + 96, SHEET.houseY - 54],
     ['rival', SHEET.hogX + 150, SHEET.houseY + 118],
+    ['rival', SHEET.houseX - 196, SHEET.houseY - 92],
+    ['you', SHEET.houseX - 228, SHEET.houseY + 132],
   ];
   state.stones = placed.map(([team, x, y]) => makeStone(team, x, y));
   const runnerX = kind === 'takeout' ? SHEET.houseX - 215 : kind === 'sweep' ? SHEET.houseX - 300 : SHEET.houseX - 255;
