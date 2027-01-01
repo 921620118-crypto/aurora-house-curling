@@ -1,35 +1,55 @@
-# Aurora House — Curling
+# Aurora House Curling
 
-[![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![rank](https://make.fun/badge/best-curling-game-20261228-2125/921620118-crypto/aurora-house-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![reward](https://make.fun/badge/best-curling-game-20261228-2125/921620118-crypto/aurora-house-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![make.fun competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![make.fun rank](https://make.fun/badge/best-curling-game-20261228-2125/921620118-crypto/aurora-house-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![make.fun reward](https://make.fun/badge/best-curling-game-20261228-2125/921620118-crypto/aurora-house-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 
-An original, complete curling game that plays offline in a desktop browser.
-Crimson vs Azure under the northern lights: 8 stones per team per end,
-hammer to the last stone, real curl, sweeping with a brush trail, guards,
-takeouts, hog-line rule, blank ends and an extra end if tied.
+An offline browser curling game built for the make.fun
+[best curling game bounty](https://make.fun/bounty/best-curling-game-20261228-2125).
+You skip the Aurora rink against the Ember rival over four ends, eight stones
+each per end, with the hammer passing to the team that did not score.
 
 ## Play
 
-Open `game/index.html` in Chrome, or serve it:
+Serve the game folder with any static server, or use the bundled one:
 
 ```sh
-node serve.ts        # then open http://localhost:8080
+node serve.ts
+# open http://localhost:8080
 ```
 
-- **Mouse** — aim the broom · **↑ / ↓** (or wheel) — weight
-- **Q / E** — in-turn / out-turn curl · **SPACE** — deliver, then hold to sweep
-- **M** — sound on/off · **R** — back to menu
-- Modes: vs Azure AI (Rookie / Club / Skip) or local 2 players; 2, 4 or 8 ends.
+- **Aim** with the mouse; the dotted preview bends with your chosen curl.
+- **A / D** or arrow keys pick the in-turn or out-turn.
+- **Hold and release** the mouse button or Space to set the weight:
+  green is draw weight, amber a hit, red peel weight.
+- **Sweep** by holding while your stone slides. Brushing leaves a frost
+  trail, carries the stone farther, and holds it straighter.
+- Stones stopping short of the hog line are removed. Only the team closest
+  to the button scores, one point per stone beating the rival's best.
+- The Ember skip reads the house and calls draws, guards, freezes and
+  take-outs at three difficulty levels. A tied match goes to an extra end.
 
-Sweeping polishes the ice ahead of the stone: it travels farther and curls
-less. The dotted line previews the curl at the chosen weight.
+## Layout
 
-## Entry layout (make.fun)
+- `game/index.html` - page shell, controls and help
+- `game/style.css` - rink-side styling
+- `game/src/physics.js` - friction, curl, collisions and end scoring
+- `game/src/ai.js` - the rival skip's shot selection
+- `game/src/render.js` - sheet, house, stones, brush trails, scoreboard
+- `game/src/audio.js` - synthesized granite clicks and brush swishes
+- `game/src/main.js` - match flow, input, sweeping and screenshot scenes
+- `main.ts` - hands `game/` and `screenshots/` in and writes the dossier
+- `vendor/makefun-game.ts` - the kit's dossier library, unchanged
 
-- `game/` — the static game, no network requests, no assets (all art and
-  sound are generated in code)
-- `screenshots/` — 4 real renders (`?shot=cover|aim|score|champion`)
-- `main.ts` — hands the game in, writing `dossier.json` via
-  `vendor/makefun-game.ts` (kit copy, unchanged)
-- Self-test: open `game/index.html?test=1` (scoring, hog rule, collisions, AI)
+The game is plain static files with no build step and no network requests:
+every script and style it loads lives under `game/`.
 
-MIT licensed.
+## Hand-in check
+
+```sh
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+```
+
+## License
+
+MIT, see `LICENSE`.
