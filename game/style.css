@@ -109,6 +109,21 @@ button:hover, button:focus-visible {
 #help h2 { margin: 0 0 10px; color: var(--aurora); }
 #help strong { color: var(--amber); }
 
+#touch-bar {
+  display: none;
+  gap: 10px;
+  justify-content: center;
+  padding: 12px 8px 0;
+}
+
+#touch-bar button { min-height: 52px; padding: 12px 22px; font-size: 17px; }
+#sweep-hold { border-color: rgba(67, 232, 176, .7); flex: 1; max-width: 340px; }
+#sweep-hold:active { background: rgba(67, 232, 176, .28); }
+
+@media (pointer: coarse) {
+  #touch-bar { display: flex; }
+}
+
 #hint-bar {
   display: flex;
   flex-wrap: wrap;
