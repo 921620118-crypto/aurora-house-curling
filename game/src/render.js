@@ -38,7 +38,7 @@ function pebble(ctx) {
   }
 }
 
-function drawSheet(ctx) {
+function drawSheet(ctx, time) {
   const gradient = ctx.createLinearGradient(0, SHEET.top, 0, SHEET.bottom);
   gradient.addColorStop(0, '#eef7fd');
   gradient.addColorStop(0.5, '#d9ecf7');
@@ -56,7 +56,7 @@ function drawSheet(ctx) {
   for (let band = 0; band < 3; band++) {
     ctx.beginPath();
     for (let x = 0; x <= 1280; x += 32) {
-      const y = 26 + band * 18 + Math.sin(x / 190 + band * 1.7) * 13;
+      const y = 26 + band * 18 + Math.sin(x / 190 + band * 1.7 + (time || 0) * 0.35) * 13;
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
@@ -64,6 +64,26 @@ function drawSheet(ctx) {
     ctx.lineWidth = 7 - band;
     ctx.lineCap = 'round';
     ctx.stroke();
+  }
+
+  // Arena crowd: rows of silhouettes and phone lights along both boards.
+  let crowdSeed = 987654;
+  const crowdNext = () => {
+    crowdSeed = (crowdSeed * 1103515245 + 12345) % 2147483648;
+    return crowdSeed / 2147483648;
+  };
+  for (const rowY of [34, 692]) {
+    for (let x = 70; x < 940; x += 17) {
+      const bob = Math.sin((time || 0) * 2 + x * 0.11) * 1.6;
+      ctx.beginPath();
+      ctx.arc(x + crowdNext() * 6, rowY + bob, 5.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(16,34,54,0.92)';
+      ctx.fill();
+      if (crowdNext() > 0.86) {
+        ctx.fillStyle = 'rgba(255,240,190,0.95)';
+        ctx.fillRect(x + 5, rowY - 8 + bob, 2.4, 3.6);
+      }
+    }
   }
 
   ctx.save();
@@ -81,6 +101,13 @@ function drawSheet(ctx) {
   roundedRect(ctx, SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 16);
   ctx.clip();
   pebble(ctx);
+  // Floodlit lane shading: brighter through the middle of the sheet.
+  const lane = ctx.createLinearGradient(0, SHEET.top, 0, SHEET.bottom);
+  lane.addColorStop(0, 'rgba(70,120,170,0.13)');
+  lane.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+  lane.addColorStop(1, 'rgba(70,120,170,0.13)');
+  ctx.fillStyle = lane;
+  ctx.fillRect(SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top);
 
   // House rings: twelve-foot, eight-foot, four-foot and the button.
   const rings = [
@@ -177,6 +204,16 @@ function drawStone(ctx, stone, isShot, counting) {
   ctx.arc(0, 0, SHEET.stoneRadius * 0.68, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(255,255,255,0.20)';
   ctx.stroke();
+  // Polished granite bevel and a floodlight glint.
+  ctx.beginPath();
+  ctx.arc(0, 0, SHEET.stoneRadius - 2.5, Math.PI * 0.9, Math.PI * 1.65);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(-7, -9, 5.5, 3.2, -0.7, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fill();
   // Handle, rotated by the stone's spin so curl reads on screen.
   ctx.rotate(stone.angle);
   ctx.beginPath();
@@ -436,7 +473,7 @@ function drawHouseInset(ctx, state) {
 }
 
 export function drawScene(ctx, state, time) {
-  drawSheet(ctx);
+  drawSheet(ctx, time);
   const live = state.stones.filter((stone) => !stone.removed);
   const shot = live
     .filter((stone) => distanceToButton(stone) <= SHEET.houseRadius + SHEET.stoneRadius)
@@ -456,6 +493,13 @@ export function drawScene(ctx, state, time) {
   drawHouseInset(ctx, state);
   if (state.activeStone && !state.activeStone.removed) {
     drawBroom(ctx, state.activeStone, state.sweeping, time);
+  }
+  // Ice spray from granite hits.
+  for (const particle of state.particles || []) {
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,' + Math.max(0, particle.life).toFixed(3) + ')';
+    ctx.fill();
   }
   drawAim(ctx, state);
   drawScoreboard(ctx, state);

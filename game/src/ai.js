@@ -1,6 +1,6 @@
 // The rival skip: reads the house, then calls a draw, a guard, a freeze or
 // a take-out, with execution error set by the chosen difficulty.
-import { SHEET, distanceToButton, scoreEnd } from './physics.js';
+import { SHEET, distanceToButton, scoreEnd, makeStone, stepStones, anyMoving } from './physics.js';
 
 export const DIFFICULTIES = [
   { name: 'Rookie', error: 0.085, aimError: 0.035 },
@@ -16,6 +16,41 @@ function gaussian() {
 // Matches the unswept friction in physics.js, with a small allowance for curl.
 export function drawSpeed(distance) {
   return Math.sqrt(2 * 52 * Math.max(0, distance)) * 1.015;
+}
+
+// Simulate one candidate delivery on cloned stones and grade the house it
+// leaves: counting points dominate, then shot-stone distance and guards.
+function evaluateCandidate(state, vx, vy, spin) {
+  const clones = state.stones
+    .filter((stone) => !stone.removed && !(stone.team === 'rival' && stone.x === SHEET.hackX && stone.y === SHEET.centreY))
+    .map((stone) => {
+      const copy = makeStone(stone.team, stone.x, stone.y);
+      copy.spin = stone.spin;
+      return copy;
+    });
+  const delivered = makeStone('rival', SHEET.hackX, SHEET.centreY);
+  delivered.vx = vx;
+  delivered.vy = vy;
+  delivered.spin = spin;
+  clones.push(delivered);
+  for (let step = 0; step < 1400 && anyMoving(clones); step++) {
+    stepStones(clones, 1 / 60, null);
+  }
+  if (!delivered.touched && delivered.x < SHEET.hogX) delivered.removed = true;
+  const result = scoreEnd(clones);
+  let grade = 0;
+  if (result.team === 'rival') grade += result.points * 100;
+  if (result.team === 'you') grade -= result.points * 100;
+  const bestMine = clones
+    .filter((stone) => !stone.removed && stone.team === 'rival')
+    .sort((a, b) => distanceToButton(a) - distanceToButton(b))[0];
+  if (bestMine) grade -= Math.min(60, distanceToButton(bestMine) * 0.22);
+  const guards = clones.filter(
+    (stone) => !stone.removed && stone.team === 'rival' && stone.x > SHEET.hogX && stone.x < SHEET.houseX - SHEET.houseRadius,
+  ).length;
+  grade += guards * 7;
+  if (delivered.removed) grade -= 26;
+  return grade;
 }
 
 export function planAiShot(state) {
@@ -82,8 +117,25 @@ export function planAiShot(state) {
   const spin = dy >= 0 ? -1 : 1;
   const curlAllowance = weight === 'hit' ? 10 : 30;
   const aimY = targetY + spin * curlAllowance;
-  const angle = Math.atan2(aimY - SHEET.centreY, dx) + gaussian() * level.aimError;
-  const delivered = speed * (1 + gaussian() * level.error);
+  const baseAngle = Math.atan2(aimY - SHEET.centreY, dx);
+  // The skip reads the ice: try nearby lines and weights in simulation and
+  // keep the best house, then execution error is applied on top. Rookie
+  // skips search a coarse grid, champions a fine one.
+  const spreads = state.difficulty === 0 ? [0, 0.012] : state.difficulty === 1 ? [-0.01, 0, 0.01] : [-0.014, -0.007, 0, 0.007, 0.014];
+  const weights = state.difficulty === 0 ? [0.97, 1.03] : [0.95, 0.985, 1, 1.02, 1.05];
+  let best = null;
+  for (const spread of spreads) {
+    for (const factor of weights) {
+      const candidateAngle = baseAngle + spread;
+      const candidateSpeed = speed * factor;
+      const vx = Math.cos(candidateAngle) * candidateSpeed;
+      const vy = Math.sin(candidateAngle) * candidateSpeed;
+      const grade = evaluateCandidate(state, vx, vy, spin);
+      if (!best || grade > best.grade) best = { grade, angle: candidateAngle, speed: candidateSpeed };
+    }
+  }
+  const angle = best.angle + gaussian() * level.aimError;
+  const delivered = best.speed * (1 + gaussian() * level.error);
   return {
     vx: Math.cos(angle) * delivered,
     vy: Math.sin(angle) * delivered,

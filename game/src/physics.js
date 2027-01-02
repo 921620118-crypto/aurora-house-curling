@@ -70,6 +70,7 @@ export function stepStones(stones, dt, sweeping) {
     stone.x += stone.vx * dt;
     stone.y += stone.vy * dt;
     stone.angle += stone.spin * dt * 1.7;
+    stone.spin *= Math.max(0, 1 - dt * 0.05);
     if (swept && speed > 40) {
       stone.trail.push({ x: stone.x, y: stone.y, life: 1 });
       if (stone.trail.length > 90) stone.trail.shift();
@@ -102,6 +103,11 @@ export function stepStones(stones, dt, sweeping) {
       a.vy += impulse * ny;
       b.vx -= impulse * nx;
       b.vy -= impulse * ny;
+      // Granite on granite: some rotation transfers, and the struck stone
+      // picks up a little turn of its own from the off-centre contact.
+      const spinSwap = (a.spin - b.spin) * 0.18;
+      a.spin -= spinSwap;
+      b.spin += spinSwap + (aNormal - bNormal) * 0.0012;
       a.touched = true;
       b.touched = true;
       const hitSpeed = Math.abs(bNormal - aNormal);

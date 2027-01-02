@@ -33,12 +33,15 @@ const state = {
   difficulty: 1,
   winnerText: '',
   aiTimer: 0,
+  particles: [],
+  tutorialStep: -1,
   sweepSoundAt: 0,
   deliveredTouched: false,
 };
 
 let mouseDown = false;
 let spaceDown = false;
+let touchSweep = false;
 let bannerTimer = 0;
 
 function showBanner(text, seconds) {
@@ -123,6 +126,7 @@ function playerDeliver() {
   state.lastPower = state.power;
   const weight = state.power < 0.52 ? 'draw weight' : state.power < 0.78 ? 'hit weight' : 'peel weight';
   state.message = 'Delivered at ' + weight + ' - hold to sweep';
+  advanceTutorial(2);
   deliver(velocity.vx, velocity.vy, state.spin, 'Your stone is away. Sweep to hold the line.');
 }
 
@@ -208,6 +212,7 @@ canvas.addEventListener('pointermove', (event) => {
   const point = canvasPoint(event);
   state.aimY = Math.max(SHEET.top + 30, Math.min(SHEET.bottom - 30, point.y));
   if (state.phase === 'aim' || state.phase === 'charge') updatePreview();
+  advanceTutorial(0);
 });
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -230,6 +235,7 @@ window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if (key === 'a' || key === 'arrowleft') state.spin = -1;
   if (key === 'd' || key === 'arrowright') state.spin = 1;
+  if (key === 'a' || key === 'd' || key === 'arrowleft' || key === 'arrowright') advanceTutorial(1);
   if (key === 'w' || key === 'arrowup') state.aimY = Math.max(SHEET.top + 30, state.aimY - 14);
   if (key === 's' || key === 'arrowdown') state.aimY = Math.min(SHEET.bottom - 30, state.aimY + 14);
   if (key === 'r' && state.phase !== 'slide') startEnd();
@@ -297,6 +303,44 @@ const help = document.getElementById('help');
 document.getElementById('help-toggle').addEventListener('click', () => { help.hidden = !help.hidden; });
 document.getElementById('help-close').addEventListener('click', () => { help.hidden = true; });
 
+// Touch controls: curl toggles and a big hold-to-sweep button.
+document.getElementById('curl-in').addEventListener('click', () => { state.spin = -1; updatePreview(); });
+document.getElementById('curl-out').addEventListener('click', () => { state.spin = 1; updatePreview(); });
+const sweepButton = document.getElementById('sweep-hold');
+sweepButton.addEventListener('pointerdown', (event) => { event.preventDefault(); touchSweep = true; });
+for (const eventName of ['pointerup', 'pointerleave', 'pointercancel']) {
+  sweepButton.addEventListener(eventName, () => { touchSweep = false; });
+}
+
+// Guided first end: four coach steps that advance as you actually play.
+const TUTORIAL_STEPS = [
+  'Tutorial 1/4: move the mouse or drag to aim. The dotted line is your stone\'s path.',
+  'Tutorial 2/4: press A or D to choose the curl. Watch the preview bend.',
+  'Tutorial 3/4: hold the mouse or Space to charge the weight, release to deliver. Green is draw weight.',
+  'Tutorial 4/4: while it slides, hold to sweep. Brushing carries it farther and straighter.',
+];
+function showTutorialStep() {
+  if (state.tutorialStep < 0) return;
+  if (state.tutorialStep >= TUTORIAL_STEPS.length) {
+    state.tutorialStep = -1;
+    showBanner('Tutorial done - good curling!', 2.6);
+    return;
+  }
+  state.callText = TUTORIAL_STEPS[state.tutorialStep];
+  showBanner(TUTORIAL_STEPS[state.tutorialStep].split(':')[0], 2.2);
+}
+document.getElementById('tutorial').addEventListener('click', () => {
+  startMatch();
+  state.tutorialStep = 0;
+  showTutorialStep();
+});
+function advanceTutorial(fromStep) {
+  if (state.tutorialStep === fromStep) {
+    state.tutorialStep += 1;
+    showTutorialStep();
+  }
+}
+
 // Seeded showcase scenes for screenshots: real stones, trails and scoreboard,
 // arranged as a late-end house so every judging element is on screen.
 function seedScene(kind) {
@@ -335,6 +379,14 @@ function seedScene(kind) {
   state.stones.push(runner);
   state.activeStone = runner;
   state.sweeping = true;
+  state.particles = [];
+  for (let i = 0; i < 22; i++) {
+    state.particles.push({
+      x: SHEET.houseX - 60 + Math.random() * 90,
+      y: SHEET.houseY - 40 + Math.random() * 80,
+      vx: 0, vy: 0, size: 1.6 + Math.random() * 2.6, life: 0.55 + Math.random() * 0.4,
+    });
+  }
   state.lastPower = kind === 'takeout' ? 0.68 : 0.47;
   state.message = kind === 'takeout' ? 'Hit weight' : 'Draw weight';
   state.callText = 'End ' + state.end + ': Aurora counting 1, hammer in hand, two stones left.';
@@ -376,9 +428,10 @@ function frame(now) {
   }
 
   if (state.phase === 'slide' && !params.has('shot')) {
-    const playerSweep = state.turn === 'you' && (mouseDown || spaceDown);
+    const playerSweep = state.turn === 'you' && (mouseDown || spaceDown || touchSweep);
     const aiSweep = state.turn === 'rival' && state.aiSweepPlan && state.activeStone && speedOf(state.activeStone) > 90;
     state.sweeping = params.has('shot') ? state.sweeping : Boolean(playerSweep || aiSweep);
+    if (state.sweeping && state.turn === 'you') advanceTutorial(3);
     if (state.sweeping && now - state.sweepSoundAt > 180 && !params.has('shot')) {
       state.sweepSoundAt = now;
       playSweepTick();
@@ -390,12 +443,30 @@ function frame(now) {
         if (event.type === 'hit') {
           state.deliveredTouched = true;
           if (!params.has('shot')) playHit(event.strength);
+          for (let i = 0; i < 16; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const burst = 30 + Math.random() * Math.min(150, event.strength);
+            state.particles.push({
+              x: event.x, y: event.y,
+              vx: Math.cos(angle) * burst, vy: Math.sin(angle) * burst,
+              size: 1.4 + Math.random() * 2.4, life: 0.9,
+            });
+          }
         }
       }
     }
     if (state.activeStone && state.activeStone.touched) state.deliveredTouched = true;
     if (!params.has('shot') && !anyMoving(state.stones)) finishShot();
   }
+
+  for (const particle of state.particles) {
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vx *= 0.92;
+    particle.vy *= 0.92;
+    particle.life -= dt * 1.6;
+  }
+  state.particles = state.particles.filter((particle) => particle.life > 0);
 
   drawScene(ctx, state, now / 1000);
   requestAnimationFrame(frame);
