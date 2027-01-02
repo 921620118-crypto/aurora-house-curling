@@ -31,7 +31,14 @@ node serve.ts
 - Stones stopping short of the hog line are removed. Only the team closest
   to the button scores, one point per stone beating the rival's best.
 - The Ember skip reads the house and calls draws, guards, freezes and
-  take-outs at three difficulty levels. A tied match goes to an extra end.
+  take-outs at three difficulty levels, simulating candidate lines and
+  weights on the real physics before choosing. A tied match goes to an
+  extra end.
+- **Tutorial** runs a guided first end: aim, curl, weight, sweeping, each
+  step advancing as you play it. On touch screens, curl toggles and a big
+  hold-to-sweep button appear under the sheet.
+- Arena crowd, animated aurora, floodlit ice, polished granite with spin
+  transfer on hits, and ice spray on every take-out.
 
 ## Layout
 
